@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Web Page</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body> 
+    <div> <h1>Product Admin Page</h1>  </div>
+    
+    <div> <input type="text" id="filterInput" placeholder="Filter products..."> </div>
+
+  <div id="product-table"> 
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Price</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Products will be inserted here by JavaScript -->
+        </tbody>
+    </table>
+</div>
+
+    <button id = "addProductBtn" > Add Product </button>
+    <div class="input-row" id = "formDiv"> <!-- Empty div for when button is pressed, items will appear here --> </div>
+
+
+    <!-- Link to script.js -->
+    <script src="script.js"></script>
+</body>
+</html>
