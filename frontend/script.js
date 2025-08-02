@@ -1,165 +1,169 @@
-//script.js
+// script.js - Handles UI interactions
 
-let products = [
-    { id: 1, name: "Laptop", price: 999.99 },
-    { id: 2, name: "Coffee Mug", price: 12.50 },
-    { id: 3, name: "Notebook", price: 5.99 }
-]
-
-const addProduct = document.getElementById("addProductBtn")
+// Initialize ProductManager
+const productManager = new ProductManager();
 let filterValue = "";
+
+// DOM elements
+const addProduct = document.getElementById("addProductBtn");
 
 function displayProducts() {
     const tbody = document.querySelector('tbody');
     tbody.innerHTML = '';
 
-    const filteredProducts = products.filter(product =>
-        product.name.toLowerCase().includes(filterValue.toLowerCase())
-    );
+    try {
+        const filteredProducts = productManager.getFilteredProducts(filterValue);
+        const allProducts = productManager.getAllProducts();
 
-    filteredProducts.forEach((product, originalIndex) => {
-        const index = products.findIndex(p => p.id === product.id);
-        
-        const row = document.createElement('tr');
-
-        const nameCell = document.createElement('td');
-        nameCell.textContent = product.name;
-
-        const priceCell = document.createElement('td');
-        priceCell.textContent = `$${product.price.toFixed(2)}`;
-
-        const editBtn = document.createElement('button');
-        editBtn.textContent = 'Edit';
-        editBtn.className = 'edit-btn';
-        editBtn.id = `edit-btn-${index}`;
-
-        const deleteBtn = document.createElement('button');
-        deleteBtn.textContent = 'Delete';
-        deleteBtn.className = 'delete-btn';
-        deleteBtn.id = `delete-btn-${index}`;
-
-        deleteBtn.addEventListener('click', function() {
-            products.splice(index, 1);
-            displayProducts();
-        });
-
-        editBtn.addEventListener('click', function(){
-            const formDiv = document.getElementById("formDiv"); 
+        filteredProducts.forEach((product) => {
+            const index = productManager.findIndexById(product.id);
             
-            formDiv.innerHTML = "";
-            
-            const nameInput = document.createElement("input");
-            nameInput.type = "text";
-            nameInput.placeholder = "Product Name";
+            const row = document.createElement('tr');
 
-            const priceInput = document.createElement("input");
-            priceInput.type = "number";
-            priceInput.placeholder = "Product price";
-            priceInput.step = "0.01";
+            const nameCell = document.createElement('td');
+            nameCell.textContent = product.name;
 
-            const saveBtn = document.createElement("button");
-            saveBtn.textContent = "Save";
-            saveBtn.setAttribute("class", "save-btn");
-            
-            formDiv.appendChild(nameInput);
-            formDiv.appendChild(priceInput);
-            formDiv.appendChild(saveBtn);
+            const priceCell = document.createElement('td');
+            priceCell.textContent = `$${product.price.toFixed(2)}`;
 
-            const index = parseInt(editBtn.id.split('-')[2]);
-            nameInput.value = products[index].name;
-            priceInput.value = products[index].price;
+            const editBtn = document.createElement('button');
+            editBtn.textContent = 'Edit';
+            editBtn.className = 'edit-btn';
+            editBtn.id = `edit-btn-${index}`;
 
-            saveBtn.addEventListener("click", function() {
-                const productName = nameInput.value.trim();
-                const productPrice = parseFloat(priceInput.value);
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = 'Delete';
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.id = `delete-btn-${index}`;
 
-                if (!productName) {
-                    alert("Please enter a product name");
-                    return;
+            deleteBtn.addEventListener('click', function() {
+                try {
+                    productManager.deleteProductByIndex(index);
+                    displayProducts();
+                } catch (error) {
+                    alert(error.message);
                 }
-
-                if (isNaN(productPrice) || productPrice <= 0) {
-                    alert("Please enter a valid price");
-                    return;
-                }
-
-                products[index].name = productName;
-                products[index].price = productPrice;
-                displayProducts();
-                
-                formDiv.innerHTML = "";
             });
+
+            editBtn.addEventListener('click', function(){
+                showEditForm(index);
+            });
+
+            const actionCell = document.createElement('td');
+            actionCell.appendChild(editBtn);
+            actionCell.appendChild(deleteBtn);
+
+            row.appendChild(nameCell);
+            row.appendChild(priceCell);
+            row.appendChild(actionCell);
+
+            tbody.appendChild(row);
         });
+    } catch (error) {
+        console.error('Error displaying products:', error);
+        alert('Error displaying products: ' + error.message);
+    }
+}
 
-        const actionCell = document.createElement('td');
-        actionCell.appendChild(editBtn);
-        actionCell.appendChild(deleteBtn);
+function showEditForm(index) {
+    const formDiv = document.getElementById("formDiv"); 
+    formDiv.innerHTML = "";
+    
+    const product = productManager.getProductByIndex(index);
+    if (!product) {
+        alert("Product not found");
+        return;
+    }
+    
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.placeholder = "Product Name";
+    nameInput.value = product.name;
 
-        row.appendChild(nameCell);
-        row.appendChild(priceCell);
-        row.appendChild(actionCell);
+    const priceInput = document.createElement("input");
+    priceInput.type = "number";
+    priceInput.placeholder = "Product price";
+    priceInput.step = "0.01";
+    priceInput.value = product.price;
 
-        tbody.appendChild(row);
+    const saveBtn = document.createElement("button");
+    saveBtn.textContent = "Save";
+    saveBtn.setAttribute("class", "save-btn");
+    
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.setAttribute("class", "cancel-btn");
+    
+    formDiv.appendChild(nameInput);
+    formDiv.appendChild(priceInput);
+    formDiv.appendChild(saveBtn);
+    formDiv.appendChild(cancelBtn);
+
+    saveBtn.addEventListener("click", function() {
+        try {
+            const productName = nameInput.value.trim();
+            const productPrice = parseFloat(priceInput.value);
+
+            productManager.updateProductByIndex(index, productName, productPrice);
+            displayProducts();
+            formDiv.innerHTML = "";
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+
+    cancelBtn.addEventListener("click", function() {
+        formDiv.innerHTML = "";
+    });
+}
+
+function showAddForm() {
+    const formDiv = document.getElementById("formDiv"); 
+    formDiv.innerHTML = "";
+    
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.placeholder = "Product Name";
+
+    const priceInput = document.createElement("input");
+    priceInput.type = "number";
+    priceInput.placeholder = "Product price";
+    priceInput.step = "0.01";
+
+    const saveBtn = document.createElement("button");
+    saveBtn.textContent = "Save";
+    saveBtn.setAttribute("class", "save-btn");
+    
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.setAttribute("class", "cancel-btn");
+    
+    formDiv.appendChild(nameInput);
+    formDiv.appendChild(priceInput);
+    formDiv.appendChild(saveBtn);
+    formDiv.appendChild(cancelBtn);
+
+    saveBtn.addEventListener("click", function() {
+        try {
+            const productName = nameInput.value.trim();
+            const productPrice = parseFloat(priceInput.value);
+
+            productManager.addProduct(productName, productPrice);
+            displayProducts();
+            formDiv.innerHTML = "";
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+
+    cancelBtn.addEventListener("click", function() {
+        formDiv.innerHTML = "";
     });
 }
 
 function addNewProduct(addProductBtn) {
     addProductBtn.addEventListener("click", function() {
-        const formDiv = document.getElementById("formDiv"); 
-        
-        formDiv.innerHTML = "";
-        
-        const nameInput = document.createElement("input");
-        nameInput.type = "text";
-        nameInput.placeholder = "Product Name";
-
-        const priceInput = document.createElement("input");
-        priceInput.type = "number";
-        priceInput.placeholder = "Product price";
-        priceInput.step = "0.01";
-
-        const saveBtn = document.createElement("button");
-        saveBtn.textContent = "Save";
-        saveBtn.setAttribute("class", "save-btn");
-        
-        formDiv.appendChild(nameInput);
-        formDiv.appendChild(priceInput);
-        formDiv.appendChild(saveBtn);
-
-        saveBtn.addEventListener("click", function() {
-            const productName = nameInput.value.trim();
-            const productPrice = parseFloat(priceInput.value);
-
-            if (!productName) {
-                alert("Please enter a product name");
-                return;
-            }
-
-            if (isNaN(productPrice) || productPrice <= 0) {
-                alert("Please enter a valid price");
-                return;
-            }
-
-            const existingProduct = products.find(product => 
-                product.name.toLowerCase() === productName.toLowerCase()
-            );
-
-            if (existingProduct) {
-                alert("A product with this name already exists");
-                return;
-            }
-
-            const newProduct = {
-                id: products.length + 1,
-                name: productName,
-                price: productPrice
-            };
-
-            products.push(newProduct);
-            displayProducts();
-            
-            formDiv.innerHTML = "";
-        });
+        showAddForm();
     });
 }
 
