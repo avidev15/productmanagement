@@ -1,40 +1,74 @@
-// productManager.js - Handles CRUD operations and product data
+// productManager.js - Handles CRUD operations via REST API
 
 class ProductManager {
-    constructor() {
-        this.products = [
-            { id: 1, name: "Laptop", price: 999.99 },
-            { id: 2, name: "Coffee Mug", price: 12.50 },
-            { id: 3, name: "Notebook", price: 5.99 }
-        ];
-        this.nextId = 4; // Track next available ID
+    constructor(baseUrl = 'http://localhost:8000') {
+        this.baseUrl = baseUrl;
+        this.products = []; // Cache for products
+    }
+
+    // Helper method for API calls
+    async apiCall(endpoint, options = {}) {
+        const url = `${this.baseUrl}${endpoint}`;
+        const config = {
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            },
+            ...options
+        };
+
+        try {
+            const response = await fetch(url, config);
+            
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        } catch (error) {
+            console.error('API call failed:', error);
+            throw error;
+        }
     }
 
     // Get all products
-    getAllProducts() {
-        return [...this.products]; // Return a copy to prevent direct manipulation
+    async getAllProducts() {
+        try {
+            const data = await this.apiCall('/products');
+            this.products = data.products || data; // Handle different response formats
+            return [...this.products];
+        } catch (error) {
+            throw new Error(`Failed to fetch products: ${error.message}`);
+        }
     }
 
-    // Get filtered products
-    getFilteredProducts(filterValue = "") {
+    // Get filtered products (client-side filtering for now)
+    async getFilteredProducts(filterValue = "") {
+        await this.getAllProducts(); // Ensure we have latest data
         return this.products.filter(product =>
             product.name.toLowerCase().includes(filterValue.toLowerCase())
         );
     }
 
     // Get product by ID
-    getProductById(id) {
-        return this.products.find(product => product.id === id);
+    async getProductById(id) {
+        try {
+            const data = await this.apiCall(`/products/${id}`);
+            return data.product || data;
+        } catch (error) {
+            throw new Error(`Failed to fetch product: ${error.message}`);
+        }
     }
 
-    // Get product by index
+    // Get product by index (from cached products)
     getProductByIndex(index) {
         return this.products[index];
     }
 
     // Add new product
-    addProduct(name, price) {
-        // Validation
+    async addProduct(name, price) {
+        // Client-side validation
         if (!name || name.trim() === "") {
             throw new Error("Product name is required");
         }
@@ -43,32 +77,33 @@ class ProductManager {
             throw new Error("Please enter a valid price");
         }
 
-        // Check for duplicate names
-        const existingProduct = this.products.find(product => 
-            product.name.toLowerCase() === name.toLowerCase()
-        );
+        try {
+            const data = await this.apiCall('/products', {
+                method: 'POST',
+                body: JSON.stringify({
+                    name: name.trim(),
+                    price: parseFloat(price)
+                })
+            });
 
-        if (existingProduct) {
-            throw new Error("A product with this name already exists");
+            const newProduct = data.product || data;
+            
+            // Update local cache
+            await this.getAllProducts();
+            
+            return newProduct;
+        } catch (error) {
+            throw new Error(`Failed to add product: ${error.message}`);
         }
-
-        const newProduct = {
-            id: this.nextId++,
-            name: name.trim(),
-            price: parseFloat(price)
-        };
-
-        this.products.push(newProduct);
-        return newProduct;
     }
 
     // Update product by index
-    updateProductByIndex(index, name, price) {
+    async updateProductByIndex(index, name, price) {
         if (index < 0 || index >= this.products.length) {
             throw new Error("Invalid product index");
         }
 
-        // Validation
+        // Client-side validation
         if (!name || name.trim() === "") {
             throw new Error("Product name is required");
         }
@@ -77,29 +112,54 @@ class ProductManager {
             throw new Error("Please enter a valid price");
         }
 
-        // Check for duplicate names (excluding current product)
-        const existingProduct = this.products.find((product, i) => 
-            i !== index && product.name.toLowerCase() === name.toLowerCase()
-        );
-
-        if (existingProduct) {
-            throw new Error("A product with this name already exists");
+        const product = this.products[index];
+        if (!product) {
+            throw new Error("Product not found");
         }
 
-        this.products[index].name = name.trim();
-        this.products[index].price = parseFloat(price);
-        
-        return this.products[index];
+        try {
+            const data = await this.apiCall(`/products/${product.id}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: name.trim(),
+                    price: parseFloat(price)
+                })
+            });
+
+            const updatedProduct = data.product || data;
+            
+            // Update local cache
+            this.products[index] = updatedProduct;
+            
+            return updatedProduct;
+        } catch (error) {
+            throw new Error(`Failed to update product: ${error.message}`);
+        }
     }
 
     // Delete product by index
-    deleteProductByIndex(index) {
+    async deleteProductByIndex(index) {
         if (index < 0 || index >= this.products.length) {
             throw new Error("Invalid product index");
         }
 
-        const deletedProduct = this.products.splice(index, 1)[0];
-        return deletedProduct;
+        const product = this.products[index];
+        if (!product) {
+            throw new Error("Product not found");
+        }
+
+        try {
+            await this.apiCall(`/products/${product.id}`, {
+                method: 'DELETE'
+            });
+
+            // Update local cache
+            const deletedProduct = this.products.splice(index, 1)[0];
+            
+            return deletedProduct;
+        } catch (error) {
+            throw new Error(`Failed to delete product: ${error.message}`);
+        }
     }
 
     // Get product count

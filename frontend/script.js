@@ -1,19 +1,24 @@
-// script.js - Handles UI interactions
+// script.js - Handles UI interactions (Updated for async operations)
 
 // Initialize ProductManager
-const productManager = new ProductManager();
+const productManager = new ProductManager('http://localhost:8000'); // Update URL as needed
 let filterValue = "";
 
 // DOM elements
 const addProduct = document.getElementById("addProductBtn");
 
-function displayProducts() {
+async function displayProducts() {
     const tbody = document.querySelector('tbody');
     tbody.innerHTML = '';
 
     try {
-        const filteredProducts = productManager.getFilteredProducts(filterValue);
-        const allProducts = productManager.getAllProducts();
+        // Show loading state
+        tbody.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
+        
+        const filteredProducts = await productManager.getFilteredProducts(filterValue);
+
+        // Clear loading state
+        tbody.innerHTML = '';
 
         filteredProducts.forEach((product) => {
             const index = productManager.findIndexById(product.id);
@@ -36,12 +41,18 @@ function displayProducts() {
             deleteBtn.className = 'delete-btn';
             deleteBtn.id = `delete-btn-${index}`;
 
-            deleteBtn.addEventListener('click', function() {
+            deleteBtn.addEventListener('click', async function() {
                 try {
-                    productManager.deleteProductByIndex(index);
-                    displayProducts();
+                    // Disable button during operation
+                    deleteBtn.disabled = true;
+                    deleteBtn.textContent = 'Deleting...';
+                    
+                    await productManager.deleteProductByIndex(index);
+                    await displayProducts();
                 } catch (error) {
                     alert(error.message);
+                    deleteBtn.disabled = false;
+                    deleteBtn.textContent = 'Delete';
                 }
             });
 
@@ -61,7 +72,7 @@ function displayProducts() {
         });
     } catch (error) {
         console.error('Error displaying products:', error);
-        alert('Error displaying products: ' + error.message);
+        tbody.innerHTML = `<tr><td colspan="3">Error: ${error.message}</td></tr>`;
     }
 }
 
@@ -99,16 +110,22 @@ function showEditForm(index) {
     formDiv.appendChild(saveBtn);
     formDiv.appendChild(cancelBtn);
 
-    saveBtn.addEventListener("click", function() {
+    saveBtn.addEventListener("click", async function() {
         try {
             const productName = nameInput.value.trim();
             const productPrice = parseFloat(priceInput.value);
 
-            productManager.updateProductByIndex(index, productName, productPrice);
-            displayProducts();
+            // Disable button during operation
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            await productManager.updateProductByIndex(index, productName, productPrice);
+            await displayProducts();
             formDiv.innerHTML = "";
         } catch (error) {
             alert(error.message);
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save';
         }
     });
 
@@ -143,16 +160,22 @@ function showAddForm() {
     formDiv.appendChild(saveBtn);
     formDiv.appendChild(cancelBtn);
 
-    saveBtn.addEventListener("click", function() {
+    saveBtn.addEventListener("click", async function() {
         try {
             const productName = nameInput.value.trim();
             const productPrice = parseFloat(priceInput.value);
 
-            productManager.addProduct(productName, productPrice);
-            displayProducts();
+            // Disable button during operation
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            await productManager.addProduct(productName, productPrice);
+            await displayProducts();
             formDiv.innerHTML = "";
         } catch (error) {
             alert(error.message);
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save';
         }
     });
 
@@ -170,15 +193,15 @@ function addNewProduct(addProductBtn) {
 function setupFilter() {
     const filterInput = document.getElementById("filterInput");
     if (filterInput) {
-        filterInput.addEventListener("input", function() {
+        filterInput.addEventListener("input", async function() {
             filterValue = filterInput.value;
-            displayProducts();
+            await displayProducts();
         });
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    displayProducts();
+document.addEventListener('DOMContentLoaded', async function() {
+    await displayProducts();
     addNewProduct(addProduct);
     setupFilter();
 });
