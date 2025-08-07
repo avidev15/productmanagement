@@ -1,8 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import json
-from pathlib import Path
+from data_access import read_products, write_products
 
 app = FastAPI()
 
@@ -14,8 +13,6 @@ app.add_middleware(
     allow_methods=["*"],  # Allows all HTTP methods
     allow_headers=["*"],  # Allows all headers
 )
-
-DATA_FILE = Path("backend/products.json")
 
 class Product(BaseModel):
     id: int
@@ -29,23 +26,6 @@ class ProductCreate(BaseModel):
 class ProductUpdate(BaseModel):
     name: str
     price: float
-
-# Helper function to read products from file
-def read_products():
-    try:
-        with open(DATA_FILE, "r") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        # Create empty products file if it doesn't exist
-        DATA_FILE.parent.mkdir(exist_ok=True)
-        with open(DATA_FILE, "w") as f:
-            json.dump([], f)
-        return []
-
-# Helper function to write products to file
-def write_products(products):
-    with open(DATA_FILE, "w") as f:
-        json.dump(products, f, indent=2)
 
 @app.get("/products")
 def get_products():
